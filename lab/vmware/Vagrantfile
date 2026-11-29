@@ -27,9 +27,13 @@ Vagrant.configure("2") do |config|
   end
 
   config.vm.provision "shell", inline: <<-POWERSHELL
-    New-Item -ItemType Directory -Path C:\\Lab,C:\\Lab\\evidence -Force | Out-Null
+    New-Item -ItemType Directory -Path C:\\Lab,C:\\Lab\\evidence,C:\\Lab\\sql,C:\\Lab\\scripts -Force | Out-Null
   POWERSHELL
-  config.vm.provision "file", source: "../../sql", destination: "C:/Lab/sql"
-  config.vm.provision "file", source: "../../scripts", destination: "C:/Lab/scripts"
+  # Copy files individually so reprovisioning replaces them in the same directory.
+  { "sql" => "*.sql", "scripts" => "*.ps1" }.each do |directory, pattern|
+    Dir.glob(File.expand_path("../../#{directory}/#{pattern}", __dir__)).sort.each do |file|
+      config.vm.provision "file", source: file, destination: "C:/Lab/#{directory}/#{File.basename(file)}"
+    end
+  end
   config.vm.provision "shell", path: "provision.ps1", privileged: true
 end

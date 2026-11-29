@@ -124,9 +124,11 @@ The deployed networks and Key Vault use Canada Central. SQL S0 uses Canada East 
 
 After the gateway and peering are provisioned, download the VPN client profile from the Azure VPN Gateway's **Point-to-site configuration**. Install/import the appropriate client profile in the same VM/user that holds the client certificate. Use a supported Windows IKEv2 client or Azure VPN Client/OpenVPN profile. Download a new profile if routes change.
 
+The lab used `WindowsPowershell/VpnProfileSetup.ps1` from Azure's generated package to create the native IKEv2 profile in the `vagrant` desktop session. An AMD64 installer is also available in the package. Connect from that user session. [Microsoft client setup](https://learn.microsoft.com/en-us/azure/vpn-gateway/point-to-site-vpn-client-certificate#windows).
+
 Record the actual VPN route table. It must include the hub, spoke and DNS resolver address. Connect the VPN from **inside the VMware VM**; a tunnel on the host alone does not guarantee guest routing.
 
-Resolve the SQL and Key Vault hostnames using the `dns_resolver_ip` output. Then configure the VM's VPN DNS or narrow Windows NRPT rules to send `.database.windows.net` and `.vault.azure.net` queries to that resolver. Record any NRPT rules you add and remove those specific rules during cleanup. Do not replace the LAN's DNS globally.
+Resolve the SQL and Key Vault hostnames using the `dns_resolver_ip` output. Then configure the VM's VPN DNS or add Windows NRPT rules for the exact SQL and Key Vault hostnames to send those queries to the resolver. Record any NRPT rules you add and remove those specific rules during cleanup.
 
 ```powershell
 Resolve-DnsName YOUR_SQL_SERVER.database.windows.net -Server YOUR_RESOLVER_IP
@@ -172,6 +174,8 @@ python scripts/lab_checks.py compare .lab/rehearsal-01/source.json .lab/import-0
 ```
 
 SqlPackage exports require a consistent source and imports require a new or empty database. The scripts enforce source read-only state and preserve prior evidence files. A failed partial import needs investigation and a fresh empty target before retrying; there is no automatic drop/recreate. [Export requirements](https://learn.microsoft.com/en-us/sql/tools/sqlpackage/sqlpackage-export?view=sql-server-ver17), [import requirements](https://learn.microsoft.com/en-us/sql/tools/sqlpackage/sqlpackage-import?view=sql-server-ver17).
+
+To reuse an existing guest Azure CLI sign-in, pass `-UseAzureCli` to the import script. Run both `az login --tenant YOUR_TENANT_ID` and the import in the guest's Windows desktop session. The tested Vagrant WinRM session can read the selected account metadata but cannot decrypt the desktop session's token cache. The CLI mode expects SqlPackage with Azure.Identity 1.15 or newer to select `AzureCliCredential` explicitly. [Azure Identity credential selection](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/credential-chains).
 
 Record export/import durations separately from the total write outage. The latter ends only when the chosen authoritative database accepts validated business writes. Rehearse the pre-write source rollback in the [runbook](cutover-runbook.md) before a second rehearsal enables target writes. Post-write reconciliation is not automated by these scripts.
 

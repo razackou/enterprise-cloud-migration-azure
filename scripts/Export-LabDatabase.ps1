@@ -16,8 +16,8 @@ $sql = @{
     AbortOnError = $true
     ErrorAction = 'Stop'
 }
-$result = Invoke-Sqlcmd @sql -Query "SELECT CONVERT(int, DATABASEPROPERTYEX(DB_NAME(), 'IsReadOnly')) AS IsReadOnly;"
-if ($result.IsReadOnly -ne 1) {
+$result = Invoke-Sqlcmd @sql -Query "SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Updateability')) AS Updateability;"
+if ($result.Updateability -ne 'READ_ONLY') {
     throw 'OmsLab must be READ_ONLY before export. Stop/drain all writers and apply the source fence in the runbook.'
 }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null

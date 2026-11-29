@@ -1,6 +1,6 @@
 # Completion and validation lab plan
 
-Updated: 2026-11-28. Selected portfolio direction: **Azure architecture plus a small validation lab**.
+Updated: 2026-11-29. Selected portfolio direction: **Azure architecture plus a small validation lab**.
 
 ## Current state
 
@@ -9,20 +9,22 @@ Updated: 2026-11-28. Selected portfolio direction: **Azure architecture plus a s
 - Terraform 1.17.1 and Azure CLI 2.93.0 were verified. The selected subscription is accessible and the signed-in operator has Owner rights.
 - The repository contains architecture documents, proposed decisions and a draft migration runbook.
 - Terraform configurations, workflow definitions and migration/validation scripts are now present. Local checks and deployment status are tracked in the [validation record](validation-record.md).
-- No successful migration, restore or GitHub deployment workflow result has been recorded.
+- The VMware guest connected to Azure over IKEv2. Authenticated private requests succeeded for Azure SQL and Key Vault, and both services rejected public requests.
+- The migration rehearsal copied 2,100 synthetic rows from SQL Server to Azure SQL Database and verified every row. GitHub deployment workflow execution is pending.
+- A point-in-time restore completed in 28 minutes and 4 seconds, and all restored rows matched the migrated database.
 
 ## What makes the architecture complete
 
 | Deliverable | Present state | Completion condition |
 |---|---|---|
 | Project status and truthful CV scope | Documented | Every implementation claim links to evidence or is labeled proposed |
-| Source inventory | Pending | Record runtime, SQL version/features, size, identity and all writer dependencies |
+| Source inventory | Lab SQL version and synthetic row counts recorded | Record the enterprise application's runtime, dependencies and writers separately |
 | Key decisions | Four expanded proposed ADRs | Resolve acceptance gates; develop remaining summaries only where material |
 | Private network design | Proposed flows, DNS and subnet plan | Check actual addresses, selected services and network tests |
 | Migration and rollback | Draft offline runbook | Fill tool/commands, owners and timings; execute rehearsal |
 | Disaster recovery | Targets only | Select failure scope, topology and a tested restore/failover procedure |
 | Cost model | Not priced | Record region, SKUs, currency, duration, quantities and dated estimates |
-| Validation evidence | Static checks and infrastructure provisioning recorded | Complete data-plane, migration and recovery tests |
+| Validation evidence | Infrastructure, private access, migration and database restore recorded | Complete application rollback, authorization and workflow tests |
 
 ## Minimum lab
 
@@ -40,7 +42,7 @@ Purpose: validate a small migration and selected security/automation controls. T
 | GitHub Actions with OIDC | Federated deployment identity and validation | Definitions prepared; dedicated Windows runner and environment setup pending |
 | Small application or client script | Read/write verification with identifiable test transactions | Required; no full business application rewrite |
 | App Service | Validate the proposed hosting target | Optional extension after runtime and budget selection |
-| P2S VPN / DNS resolver | Guest-to-Azure private connectivity | Resolver deployed; guest certificates generated; gateway and runtime connection pending |
+| P2S VPN / DNS resolver | Guest-to-Azure private connectivity | Connected and verified from VMware; exact hostnames resolve to their private endpoint IPs |
 | Firewall, Bastion, Application Gateway and secondary region | Enterprise controls and regional recovery | Documented target; excluded from the first lab by default |
 
 An Azure VM used as the source simulates a server-hosted database. It does not by itself demonstrate on-premises-to-Azure connectivity. A SQL restore in the primary region does not validate regional disaster recovery.
@@ -58,7 +60,7 @@ An Azure VM used as the source simulates a server-hosted database. It does not b
 
 ## Evidence register
 
-Completed infrastructure and source checks are tracked in the [validation record](validation-record.md). Migration, private-access and recovery checks remain pending until evidence is recorded. Do not create placeholder screenshots or fictional success output.
+The [validation record](validation-record.md) contains observed infrastructure, source, private access and migration results. Record remaining checks as they run.
 
 | ID | Test | Required evidence |
 |---|---|---|
@@ -103,11 +105,7 @@ The enterprise RTO of two hours and RPO of fifteen minutes remain illustrative t
 
 ## Portfolio wording
 
-Until lab evidence exists:
-
-> Designed an Azure target architecture and phased migration strategy for a fictional mid-sized enterprise, covering landing zones, governance, hybrid connectivity, security and recovery planning.
-
-After successful lab execution, add only the controls and outcomes actually observed. Publish measured dataset size, outage and restore duration with their lab context; do not extrapolate them to production scale.
+> Designed an Azure migration architecture and validated a VMware-to-Azure SQL migration in a Terraform lab. Connected the VMware SQL Server over an IKEv2 VPN, verified Azure SQL and Key Vault private access, and reconciled all 2,100 synthetic rows after migration.
 
 ## Supporting references
 

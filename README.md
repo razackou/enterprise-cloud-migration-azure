@@ -2,7 +2,7 @@
 
 > Azure architecture case study for a fictional mid-sized enterprise, with a reproducible VMware-to-Azure validation lab under construction.
 
-**Status:** Azure lab infrastructure deployed; VMware source provisioned with Vagrant and SQL invoice idempotency verified. VPN, migration and recovery validation remain pending.
+**Status:** VMware source provisioned with Vagrant. Private access over IKEv2, SQL migration and point-in-time restore passed. All 2,100 synthetic rows matched on the source, Azure SQL target and restored database.
 
 ARK Corp is a fictional B2B organization with approximately 500 employees. This project designs the migration of a VM-hosted order application, SQL database and invoice batch process to Azure, while addressing governance, security, hybrid dependencies and recovery.
 
@@ -76,7 +76,9 @@ Expected evidence includes:
 - a pre-write rollback rehearsal and a separately measured database restore;
 - resource cleanup and a review of residual cost.
 
-**Runtime migration/recovery tests remain Not run.** Local checks are recorded separately. P2S proves connectivity for its client, not a site-to-site network. A primary-region restore does not prove regional disaster recovery. App Service and the full enterprise ingress/security stack are separately scoped extensions.
+On November 29, the guest reached Azure SQL and Key Vault over the P2S VPN. Both services rejected public access. SqlPackage migrated 100 customers, 1,000 orders and 1,000 invoices, and complete row snapshots matched. The test measured 4.89 seconds for export, 123.28 seconds for import and 129.52 seconds in source read-only mode. The VMware source resumed writes after the rehearsal. [Validation record](docs/validation-record.md).
+
+Azure restored a separate database in 28 minutes and 4 seconds. A subsequent comparison verified all restored rows against the migrated dataset. [Restore evidence](docs/validation-record.md#november-29-point-in-time-restore).
 
 ## What this project demonstrates today
 

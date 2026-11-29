@@ -1,6 +1,6 @@
 # Completion and validation lab plan
 
-Updated: 2026-11-29. Selected portfolio direction: **Azure architecture plus a small validation lab**.
+Portfolio scope is **Azure architecture plus a small validation lab**.
 
 ## Current state
 
@@ -20,9 +20,9 @@ Updated: 2026-11-29. Selected portfolio direction: **Azure architecture plus a s
 | Project status and truthful CV scope | Documented | Every implementation claim links to evidence or is labeled proposed |
 | Source inventory | Lab SQL version and synthetic row counts recorded | Record the enterprise application's runtime, dependencies and writers separately |
 | Key decisions | Four expanded proposed ADRs | Resolve acceptance gates; develop remaining summaries only where material |
-| Private network design | Proposed flows, DNS and subnet plan | Check actual addresses, selected services and network tests |
-| Migration and rollback | Draft offline runbook | Fill tool/commands, owners and timings; execute rehearsal |
-| Disaster recovery | Targets only | Select failure scope, topology and a tested restore/failover procedure |
+| Private network design | VMware point-to-site VPN, private DNS and service access verified | Validate site-to-site flows and application ingress if extending the lab |
+| Migration and rollback | Offline SQL migration and source write recovery verified | Rehearse application routing and scheduler rollback in an application pilot |
+| Disaster recovery | Database restore tested on a separate copy | Test application recovery and regional failover against agreed objectives |
 | Cost model | Not priced | Record region, SKUs, currency, duration, quantities and dated estimates |
 | Validation evidence | Infrastructure, private access, migration and database restore recorded | Complete application rollback, authorization and workflow tests |
 
@@ -35,17 +35,17 @@ Purpose: validate a small migration and selected security/automation controls. T
 | Source SQL VM | Synthetic orders/invoices and a representative source schema | VMware Workstation, provisioned through Vagrant |
 | Dedicated lab resource group | Resource ownership and cleanup boundary | Required |
 | Workload VNet, subnets and private DNS | Private access tests | Required |
-| Azure SQL Database | Migration target and restore test | Deployed: S0 in Canada East; migration pending |
-| Key Vault and private endpoint | Identity and access-control tests | Required; only synthetic test values |
-| Connected validation client | DNS, SQL and Key Vault tests | Reuse an appropriate private client or use temporary compute |
+| Azure SQL Database | Migration target and restore test | S0 in Canada East. Migration and restore passed. |
+| Key Vault and private endpoint | Identity and access-control tests | Private operator access and public network denial verified. Separate identity denial remains a follow-up. |
+| Connected validation client | DNS, SQL and Key Vault tests | The Vagrant guest served as the connected client |
 | Terraform | Reproducible create, update and destroy | Two roots implemented; see validation record |
 | GitHub Actions with OIDC | Federated deployment identity and validation | Definitions prepared; dedicated Windows runner and environment setup pending |
-| Small application or client script | Read/write verification with identifiable test transactions | Required; no full business application rewrite |
+| SQL client scripts | Read/write verification with identifiable test transactions | Used for source fencing and write recovery, and authenticated reads on Azure |
 | App Service | Validate the proposed hosting target | Optional extension after runtime and budget selection |
 | P2S VPN / DNS resolver | Guest-to-Azure private connectivity | Connected and verified from VMware; exact hostnames resolve to their private endpoint IPs |
 | Firewall, Bastion, Application Gateway and secondary region | Enterprise controls and regional recovery | Documented target; excluded from the first lab by default |
 
-An Azure VM used as the source simulates a server-hosted database. It does not by itself demonstrate on-premises-to-Azure connectivity. A SQL restore in the primary region does not validate regional disaster recovery.
+The source ran locally on VMware Workstation and reached Azure over its point-to-site tunnel. Regional disaster recovery remains a separate test.
 
 ## Build sequence
 
@@ -60,7 +60,7 @@ An Azure VM used as the source simulates a server-hosted database. It does not b
 
 ## Evidence register
 
-The [validation record](validation-record.md) contains observed infrastructure, source, private access and migration results. Record remaining checks as they run.
+The [validation record](validation-record.md) contains infrastructure, source, private access, migration and restore results. The remaining checks can extend the portfolio after the initial lab closes.
 
 | ID | Test | Required evidence |
 |---|---|---|
@@ -75,7 +75,7 @@ The [validation record](validation-record.md) contains observed infrastructure, 
 | LAB-09 | Restore | Start/end time, requested/actual recovery point and validated records |
 | LAB-10 | Cleanup | Destroy result, residual-resource inventory and subsequent cost review |
 
-Each execution record must include date/time, revision, environment, command or workflow, expected result, actual result, status and limitations. Retain diagnostic failures as well as successes when they explain a design change.
+Keep timestamps and full logs in the private execution records. Publish sanitized results with the environment, command or workflow, expected and actual outcomes, and limitations.
 
 ## Cost and deployment gate
 
@@ -105,7 +105,7 @@ The enterprise RTO of two hours and RPO of fifteen minutes remain illustrative t
 
 ## Portfolio wording
 
-> Designed an Azure migration architecture and validated a VMware-to-Azure SQL migration in a Terraform lab. Connected the VMware SQL Server over an IKEv2 VPN, verified Azure SQL and Key Vault private access, and reconciled all 2,100 synthetic rows after migration.
+> Designed an enterprise-grade target architecture and migration strategy for Microsoft Azure, covering security, governance, and hybrid connectivity. Validated private SQL migration and point-in-time restore in a Terraform lab, verifying all 2,100 synthetic rows.
 
 ## Supporting references
 

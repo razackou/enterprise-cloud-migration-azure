@@ -1,12 +1,12 @@
 # Enterprise Cloud Migration to Microsoft Azure
 
-> Azure architecture case study for a fictional mid-sized enterprise, with a reproducible VMware-to-Azure validation lab under construction.
+> Enterprise Azure target architecture and migration strategy for a fictional mid-sized company, with a reproducible VMware-to-Azure validation lab.
 
 **Status:** VMware source provisioned with Vagrant. Private access over IKEv2, SQL migration and point-in-time restore passed. All 2,100 synthetic rows matched on the source, Azure SQL target and restored database.
 
 ARK Corp is a fictional B2B organization with approximately 500 employees. This project designs the migration of a VM-hosted order application, SQL database and invoice batch process to Azure, while addressing governance, security, hybrid dependencies and recovery.
 
-The repository contains design documents, validated Terraform configurations, GitHub Actions workflow definitions and synthetic migration scripts. A workflow definition is not a successful workflow run. Measured migration/recovery results remain pending. See the [lab setup guide](docs/lab-setup.md) for execution and the [validation record](docs/validation-record.md) for observed results.
+The repository contains design documents, validated Terraform configurations, GitHub Actions workflow definitions and synthetic migration scripts. The Azure deployment workflow still awaits its first run. See the [lab setup guide](docs/lab-setup.md) for execution and the [validation record](docs/validation-record.md) for measured migration and restore results.
 
 ## Business problem
 
@@ -60,7 +60,7 @@ The [expanded decisions](docs/architecture-decisions.md) document alternatives, 
 | [Cutover and rollback runbook](docs/cutover-runbook.md) | Writer fencing, migration gates and recovery before/after target writes |
 | [Completion and lab plan](docs/completion-and-lab-plan.md) | Remaining deliverables, lab scope, evidence register and cost inputs |
 | [VMware lab setup](docs/lab-setup.md) | Source VM, P2S VPN, Terraform deployment, migration, restore and cleanup |
-| [Validation record](docs/validation-record.md) | Actual local checks and explicit untested boundaries |
+| [Validation record](docs/validation-record.md) | Deployment checks, screenshots, migration and restore evidence |
 
 ## Validation lab
 
@@ -68,17 +68,16 @@ The lab uses a Windows SQL VM on VMware Workstation, Azure SQL, private networki
 
 Implementation is organized under [`infra/`](infra/), [`lab/vmware/`](lab/vmware/README.md), [`scripts/`](scripts/), [`sql/`](sql/) and [`.github/workflows/`](.github/workflows/).
 
-Expected evidence includes:
+| Requirement | Design choice | Lab evidence |
+|---|---|---|
+| Govern platform and workload changes | Separate responsibilities, Azure Policy guardrails and Terraform | Repeat Terraform plan reported no changes. Enterprise policy enforcement and OIDC deployment are future validation. |
+| Restrict access to sensitive services | Private endpoints, private DNS and Entra authorization | [Private access from VMware](docs/validation-record.md#private-access-from-vmware) and public access denied for SQL and Key Vault. |
+| Preserve business records during migration | Fence source writes before export and compare all rows after import | All 2,100 rows matched. A test write succeeded after reopening the source. |
+| Recover from a database incident | Restore to a separate database and verify its contents | [Point-in-time restore](docs/validation-record.md#point-in-time-restore) with all rows verified. |
 
-- successful deployment and a repeat plan with explained drift;
-- private DNS and identity-based access checks, including denied requests;
-- a synthetic database migration with measured write outage;
-- a pre-write rollback rehearsal and a separately measured database restore;
-- resource cleanup and a review of residual cost.
+The guest reached Azure SQL and Key Vault over the P2S VPN. Both services rejected public access. SqlPackage migrated 100 customers, 1,000 orders and 1,000 invoices, and complete row snapshots matched. The test measured 4.89 seconds for export, 123.28 seconds for import and 129.52 seconds in source read-only mode. The VMware source resumed writes after the rehearsal. [Validation record](docs/validation-record.md).
 
-On November 29, the guest reached Azure SQL and Key Vault over the P2S VPN. Both services rejected public access. SqlPackage migrated 100 customers, 1,000 orders and 1,000 invoices, and complete row snapshots matched. The test measured 4.89 seconds for export, 123.28 seconds for import and 129.52 seconds in source read-only mode. The VMware source resumed writes after the rehearsal. [Validation record](docs/validation-record.md).
-
-Azure restored a separate database in 28 minutes and 4 seconds. A subsequent comparison verified all restored rows against the migrated dataset. [Restore evidence](docs/validation-record.md#november-29-point-in-time-restore).
+Azure restored a separate database in 28 minutes and 4 seconds. A subsequent comparison verified all restored rows against the migrated dataset. [Restore evidence](docs/validation-record.md#point-in-time-restore).
 
 ## What this project demonstrates today
 

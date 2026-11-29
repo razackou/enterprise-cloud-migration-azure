@@ -1,16 +1,16 @@
 # Cutover and rollback runbook
 
-Status: **draft for rehearsal; not executed**. Baseline: offline migration to Azure SQL Database. This procedure becomes executable only when the selected tool, commands, owners, timings and evidence locations below are filled in from the actual source inventory.
+The offline database migration, source write recovery and database restore were rehearsed in the lab. The application cutover and rollback procedure is a proposed runbook whose execution depends on the application inventory, writer ownership and approved maintenance window. See the [lab commands](lab-setup.md#7-export-import-and-compare) and [migration evidence](validation-record.md#migration-rehearsal).
 
 ## Rehearsal inputs
 
 | Input | Required value |
 |---|---|
-| Source SQL version, edition and database | Pending inventory |
-| Source size and business data checks | Pending inventory |
-| Migration tool/version and exact command file | Pending compatibility assessment |
+| Source SQL version, edition and database | Lab `OmsLab` on SQL Server 2022 Developer, `16.0.1000.6`. Enterprise inventory pending. |
+| Source size and business data checks | 2,100 synthetic rows across customers, orders and invoices. Full row snapshots matched. |
+| Migration tool/version and exact command file | SqlPackage `170.4.83.3` with the repository's export and import PowerShell scripts. |
 | Maximum write outage | Pending business requirement / lab objective |
-| Measured migration and source-recovery duration | Not measured |
+| Measured migration and source-recovery duration | Export 4.89 s, import 123.28 s and source read-only window 129.52 s. Application recovery duration remains untested. |
 | Rehearsal dataset | Synthetic; no customer data |
 | Source and target application endpoints | Pending implementation |
 | Writer inventory | Web application, invoice scheduler, integration jobs; confirm completeness |
@@ -82,4 +82,4 @@ Path B is an escalation procedure, not a tested reconciliation implementation. U
 - Known limitations of Path B, including any untested reconciliation capability.
 - Hypercare exit criteria, recovery ownership and source retention/decommission decision.
 
-Do not decommission the source or describe RTO/RPO as achieved until the relevant recovery test has passed. A small synthetic migration establishes only the behavior and timings of that lab.
+For a production migration, retain the source until the applicable recovery test and rollback window are complete. The disposable VMware source follows the separate [lab cleanup procedure](lab-setup.md#10-cleanup-and-evidence).

@@ -2,7 +2,7 @@
 
 > **Azure architecture case study and migration strategy for a fictional mid-sized enterprise, with a focus on security, governance, hybrid connectivity, operational resilience, and controlled modernization.**
 
-**Implementation status:** proposed enterprise architecture with a smaller lab implementation in progress. Terraform and migration scripts are prepared; runtime evidence is tracked in the [validation record](validation-record.md). Recovery objectives remain unverified. The enterprise design below is broader than the implemented lab; see the [lab setup](lab-setup.md) for the actual scope.
+**Implementation status:** enterprise target architecture backed by a VMware-to-Azure lab. The lab verified private access, an offline SQL migration and a point-in-time database restore using 2,100 synthetic rows. Application cutover, site-to-site connectivity and enterprise recovery objectives remain future validation. See the [lab setup](lab-setup.md) and [validation record](validation-record.md).
 
 The [network design](network-design.md), [architecture decisions](architecture-decisions.md), and [cutover runbook](cutover-runbook.md) refine this conceptual overview and govern the corresponding implementation details.
 
@@ -1166,7 +1166,7 @@ From an architecture and engineering perspective, this project demonstrates the 
 - separate platform and workload responsibilities;
 - design secure hybrid connectivity;
 - apply Zero Trust and least-privilege principles;
-- integrate on-premises Active Directory with Microsoft Entra ID;
+- design a transition from on-premises Active Directory to Microsoft Entra ID;
 - use PaaS modernization where it creates operational value;
 - plan workload migration waves based on dependencies;
 - plan controlled offline cutovers and evaluate low-downtime alternatives;

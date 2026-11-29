@@ -1,7 +1,7 @@
 # Architecture decisions
 
 Status: **proposed for the fictional case study; not deployment evidence**.
-Reviewed against Microsoft documentation on 2026-11-28. Decisions below resolve design ambiguities; they remain subject to the explicit gates listed in each record.
+The decisions draw on Microsoft documentation and remain subject to the acceptance criteria listed in each record.
 
 ## ADR-004 — Application hosting
 
@@ -23,7 +23,7 @@ Reviewed against Microsoft documentation on 2026-11-28. Decisions below resolve 
 
 **Context.** Azure SQL Database is the preferred target, but the source version, size, SQL features, change rate and permitted outage are unknown. Minimal downtime cannot yet be quantified.
 
-**Decision.** Use an offline migration as the baseline for the small validation lab. Stop source writers, migrate schema/data using a compatible selected tool, validate, then enable target writes. For the enterprise scenario, accept this method only if a representative rehearsal fits the business-approved maintenance window.
+**Decision.** Use an offline migration with SqlPackage for the small validation lab. Fence source writes, migrate schema and data, and compare the complete snapshots. The rehearsal reopened the VMware source after validation. For enterprise cutover, accept the offline method only if a representative rehearsal fits the business-approved maintenance window. [Lab results](validation-record.md#migration-rehearsal).
 
 **Tooling constraint.** Microsoft's DMS comparison lists offline migration for Azure SQL Database and online migration for SQL Managed Instance and SQL Server on Azure VMs. A reference to DMS does not establish online migration support for this target. [Microsoft DMS overview](https://learn.microsoft.com/en-us/azure/dms/dms-overview).
 

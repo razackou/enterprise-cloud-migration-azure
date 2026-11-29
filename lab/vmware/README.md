@@ -13,7 +13,7 @@ The VM is named `ECMA-SQL01`, has four vCPUs and 8 GB RAM, and uses VMware NAT. 
 
 Provisioning installs SQL Server 2022 Developer, SqlPackage, Azure CLI and the SqlServer PowerShell module. It retrieves the SQL ISO URL from the signed Microsoft bootstrap's embedded manifest, checks the media size and validates the mounted setup executable's Microsoft signature. It creates a synthetic `OmsLab` database and runs the invoice process twice, comparing complete ordered row snapshots. A rerun preserves an existing database. The script does not claim success for skipped tests.
 
-Vagrant copies the `.sql` and `.ps1` files from `sql/` and `scripts/` into `C:\Lab`. Repeat provisioning updates each file in place. The base image's development account is `vagrant`; use the publisher's documented credentials for this disposable NAT-isolated VM, and do not use them for production or a bridged VM.
+Vagrant copies the `.sql` and `.ps1` files from `sql/` and `scripts/` into `C:\Lab`. Repeat provisioning updates each file in place. Use the publisher's documented `vagrant` account for this disposable VM on the VMware NAT network.
 
 To open the existing guest console in VMware Workstation, use **File > Open** with the VMX path returned by `Get-Content .vagrant/machines/default/vmware_desktop/id`. Keep Vagrant responsible for this VM's lifecycle and hardware configuration.
 

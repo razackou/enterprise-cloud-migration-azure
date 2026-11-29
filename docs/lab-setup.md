@@ -1,6 +1,6 @@
 # VMware Workstation to Azure validation lab
 
-Implementation source is available; cloud deployment and database results must be recorded separately. The enterprise target remains larger than this lab.
+This guide reproduces the VMware-to-Azure lab and its private access, SQL migration and restore checks. The [validation record](validation-record.md) captures the observed results.
 
 ## Selected topology
 
@@ -44,7 +44,7 @@ Developer edition is for development/test use. [SQL Server edition documentation
 
 Install Windows updates and VMware Tools. Record the VM's IP, SQL version and installed tool versions. The workstation's VMnet8 network was observed as `192.168.239.0/24`; recheck before deployment if VMware settings change. No fixed guest IP is assumed.
 
-Vagrant copies `sql/` and `scripts/` to `C:\Lab` and installs SQL Server, Azure CLI, SqlPackage and the `SqlServer` PowerShell module v22 or newer. The source scripts run in Windows PowerShell; Python comparisons can run on the host after retrieving the snapshots. Record exact installed versions. Use the [SqlPackage installation documentation](https://learn.microsoft.com/en-us/sql/tools/sqlpackage/sqlpackage-download?view=sql-server-ver17).
+Vagrant copies `.sql` and `.ps1` files from `sql/` and `scripts/` to `C:\Lab` and installs SQL Server, Azure CLI, SqlPackage and the `SqlServer` PowerShell module v22 or newer. Run the source scripts in guest Windows PowerShell. Copy the snapshots to the host to run the repository's Python comparison. [SqlPackage installation](https://learn.microsoft.com/en-us/sql/tools/sqlpackage/sqlpackage-download?view=sql-server-ver17).
 
 Add your Windows user as a SQL administrator for this disposable lab. Source scripts use Windows integrated authentication and require no SQL password. The optional `-TrustSourceCertificate` switch is a documented exception for a local self-signed SQL certificate; never use it for Azure SQL.
 
@@ -62,7 +62,7 @@ Vagrant already runs the certificate script under the guest's `vagrant` account,
 ./scripts/New-LabVpnCertificate.ps1
 ```
 
-Copy `.lab/certificates/vpn-root-public.txt` to the deployment workstation. Keep private keys in the VM certificate store; the script makes them non-exportable. Save the thumbprints so the certificate can be identified or revoked. The certificate-generation mechanism follows [Microsoft's P2S guidance](https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-certificates-point-to-site).
+Copy the public root file from `C:\Lab\evidence\certificates` for Vagrant, or from `.lab/certificates` for the manual example, to the deployment workstation. Keep the non-exportable private keys in the VM certificate store. Save the thumbprints so the certificates can be identified or revoked. [Microsoft P2S certificate guidance](https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-certificates-point-to-site).
 
 ## 3. Bootstrap state and federated deployment identity
 
@@ -139,7 +139,7 @@ Test-NetConnection YOUR_SQL_SERVER.database.windows.net -Port 1433
 
 Both names must resolve to the exact corresponding private endpoint IPs from Terraform outputs. The lab selects SQL's Proxy connection policy to keep the SQL data connection on port 1433.
 
-For Key Vault, sign in as the configured operator, set/read a **synthetic** value from the connected VM, then test a distinct identity with no data role. Separately disconnect VPN and prove public access fails. Classify authentication, authorization and network failures correctly; a generic failed request alone is not proof of network isolation.
+For Key Vault, sign in as the configured operator and test an authenticated metadata request from the connected VM. Separately disconnect the VPN and verify both services reject public access. To extend identity coverage, repeat the connected request with a distinct identity that has no Key Vault data role. Record the service error reason to distinguish authorization from network denial.
 
 ## 6. Create data, prove batch idempotency and fence the source
 
@@ -153,10 +153,15 @@ Invoke-Sqlcmd -ServerInstance localhost -Database OmsLab -InputFile sql/02-proce
 ./scripts/Get-LabSnapshot.ps1 -Server localhost -OutputFile .lab/batch-first.json -TrustSourceCertificate
 Invoke-Sqlcmd -ServerInstance localhost -Database OmsLab -InputFile sql/02-process-invoices.sql -TrustServerCertificate -AbortOnError
 ./scripts/Get-LabSnapshot.ps1 -Server localhost -OutputFile .lab/batch-second.json -TrustSourceCertificate
+```
+
+Copy both snapshots to the host repository's `.lab/` directory, then compare them from the repository root:
+
+```powershell
 python scripts/lab_checks.py compare .lab/batch-first.json .lab/batch-second.json
 ```
 
-Expected synthetic counts after the batch are 100 customers, 1,000 orders and 1,000 invoices; running the batch twice must preserve all rows. These expectations are not recorded results.
+The expected counts are 100 customers, 1,000 orders and 1,000 invoices. The second batch run should preserve every row. The [validation record](validation-record.md#source-provisioning) shows the observed result.
 
 Stop every writer, close SQL sessions using OmsLab and record the start of the write outage. From `master`, fence the source with `ALTER DATABASE OmsLab SET READ_ONLY;` after draining transactions. Do not use forced rollback as a substitute for draining business work. Confirm that an attempted insert is rejected.
 
@@ -164,12 +169,19 @@ The target has only the administrator configured and no application writer. Keep
 
 ## 7. Export, import and compare
 
+Run these commands from `C:\Lab` in the guest's Windows desktop session. Before importing, verify the Azure SQL hostname resolves to the expected private IP and that the target is empty.
+
 ```powershell
 ./scripts/Export-LabDatabase.ps1 -SourceServer localhost -OutputDirectory .lab/rehearsal-01 -TrustSourceCertificate
 ./scripts/Get-LabSnapshot.ps1 -Server localhost -OutputFile .lab/rehearsal-01/source.json -TrustSourceCertificate
 ./scripts/Import-LabDatabase.ps1 -TargetServer YOUR_SQL_SERVER.database.windows.net -Bacpac .lab/rehearsal-01/OmsLab.bacpac -TenantId YOUR_TENANT_ID -OutputDirectory .lab/import-01
 az login --tenant YOUR_TENANT_ID
 ./scripts/Get-LabSnapshot.ps1 -Server YOUR_SQL_SERVER.database.windows.net -Entra -OutputFile .lab/import-01/target.json
+```
+
+Copy the two snapshots into the corresponding directories under `.lab/` on the host, then run the comparison from the repository root:
+
+```powershell
 python scripts/lab_checks.py compare .lab/rehearsal-01/source.json .lab/import-01/target.json
 ```
 
@@ -181,11 +193,21 @@ Record export/import durations separately from the total write outage. The latte
 
 ## 8. Restore test
 
-After import, save a target snapshot and timestamp, and verify that a restore point is available. Restore to a **new** database:
+After import, save a target snapshot and verify that its corresponding restore point is available. From the authenticated workstation, restore to a **new** database:
 
 ```powershell
 ./scripts/Restore-LabDatabase.ps1 -SubscriptionId YOUR_SUBSCRIPTION_ID -ResourceGroup YOUR_LAB_RG -ServerName YOUR_SQL_SERVER -DestinationName OmsLab-restore-01 -RestoreTime 'REPLACE_WITH_AVAILABLE_UTC_TIMESTAMP'
+```
+
+In the connected guest's Windows desktop session, run from `C:\Lab`:
+
+```powershell
 ./scripts/Get-LabSnapshot.ps1 -Server YOUR_SQL_SERVER.database.windows.net -Database OmsLab-restore-01 -Entra -OutputFile .lab/restore/restored.json
+```
+
+Copy that snapshot to `.lab/restore/` on the host and compare it with the migrated snapshot:
+
+```powershell
 python scripts/lab_checks.py compare .lab/import-01/target.json .lab/restore/restored.json
 ```
 
@@ -215,4 +237,6 @@ Keep raw local records in `.lab/` (ignored). Publish a sanitized report with too
 
 Before teardown, retain source data and any evidence needed. Inventory restored databases and other resources outside Terraform state. `terraform destroy` on `infra/lab` removes its SQL server and therefore databases beneath it, including restore copies; review that plan before execution. It leaves the bootstrap resource groups, state account and CI identity.
 
-If removing bootstrap too, first preserve/migrate all state away from the account being removed. Key Vault purge protection retains a deleted vault for its retention interval; immediate name reuse is not assumed. Disconnect the VPN, remove only the lab's DNS rules/profile, and revoke/delete its certificates when no longer needed. Check residual Azure resources and billing after deletion.
+After the lab root is empty, retain protected copies of both state files and migrate the bootstrap state to a local backend before planning bootstrap removal. This lets Terraform finish updating state after it deletes the storage account. Key Vault purge protection retains a deleted vault for its retention interval. Review the bootstrap plan for both dedicated resource groups, the state account and the federated identity.
+
+If retaining the guest, disconnect the VPN and remove only the lab's DNS rules, profile and certificates. If removing the guest, preserve the required evidence first and run `vagrant destroy` from `lab/vmware`. Check residual Azure resources and billing after deletion. [Terraform backend migration](https://developer.hashicorp.com/terraform/language/backend).

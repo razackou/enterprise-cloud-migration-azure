@@ -1,0 +1,35 @@
+# Source VM only. Never sync Terraform state, local credentials or the whole repo.
+Vagrant.configure("2") do |config|
+  config.vm.box = "gusztavvargadr/windows-server-2022-standard"
+  config.vm.box_version = "2607.0.0"
+  config.vm.box_architecture = "amd64"
+  config.vm.box_check_update = false
+  config.vm.hostname = "ECMA-SQL01"
+  config.vm.guest = :windows
+  config.vm.communicator = "winrm"
+  config.vm.boot_timeout = 1800
+  config.winrm.username = "vagrant"
+  config.winrm.password = "vagrant"
+  config.winrm.transport = :negotiate
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.network "forwarded_port", guest: 5985, host: 55985, id: "winrm", disabled: true
+  config.vm.network "forwarded_port", guest: 5986, host: 55986, id: "winrm-ssl", disabled: true
+  config.vm.network "forwarded_port", guest: 22, host: 2222, id: "ssh", disabled: true
+
+  config.vm.provider "vmware_desktop" do |vmware, override|
+    vmware.gui = false
+    vmware.linked_clone = false
+    vmware.ssh_info_public = true # Use the guest's private NAT IP, not host port forwarding.
+    override.vm.network "forwarded_port", guest: 3389, host: 53389, disabled: true
+    vmware.vmx["displayName"] = "ECMA-SQL01"
+    vmware.vmx["memsize"] = "8192"
+    vmware.vmx["numvcpus"] = "4"
+  end
+
+  config.vm.provision "shell", inline: <<-POWERSHELL
+    New-Item -ItemType Directory -Path C:\\Lab,C:\\Lab\\evidence -Force | Out-Null
+  POWERSHELL
+  config.vm.provision "file", source: "../../sql", destination: "C:/Lab/sql"
+  config.vm.provision "file", source: "../../scripts", destination: "C:/Lab/scripts"
+  config.vm.provision "shell", path: "provision.ps1", privileged: true
+end

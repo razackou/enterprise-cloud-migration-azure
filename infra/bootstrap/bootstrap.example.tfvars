@@ -1,0 +1,6 @@
+subscription_id      = "REPLACE"
+prefix               = "arklabunique"
+location             = "canadacentral"
+owner                = "REPLACE"
+operator_public_ipv4 = "REPLACE"
+github_repository    = "razackou/enterprise-cloud-migration-azure"

@@ -1,0 +1,26 @@
+# Terraform state and plans can contain credentials and private configuration.
+**/.terraform/
+**/.vagrant/
+*.box
+*.vmdk
+*.vmem
+*.vmss
+**/backend_override.tf
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.backend.hcl
+!*.example.tfvars
+!*.example.backend.hcl
+crash.log
+crash.*.log
+.lab/
+*.bacpac
+*.dacpac
+*.bak
+*.pfx
+*.pem
+*.key
+__pycache__/

@@ -1,6 +1,10 @@
 # Enterprise Cloud Migration to Microsoft Azure
 
-> **Enterprise-grade architecture and migration strategy for moving on-premises workloads to Microsoft Azure, with a focus on security, governance, hybrid connectivity, operational resilience, and controlled modernization.**
+> **Azure architecture case study and migration strategy for a fictional mid-sized enterprise, with a focus on security, governance, hybrid connectivity, operational resilience, and controlled modernization.**
+
+**Implementation status:** proposed enterprise architecture with a smaller lab implementation in progress. Terraform and migration scripts are prepared; runtime evidence is tracked in the [validation record](validation-record.md). Recovery objectives remain unverified. The enterprise design below is broader than the implemented lab; see the [lab setup](lab-setup.md) for the actual scope.
+
+The [network design](network-design.md), [architecture decisions](architecture-decisions.md), and [cutover runbook](cutover-runbook.md) refine this conceptual overview and govern the corresponding implementation details.
 
 ![Microsoft Azure](https://img.shields.io/badge/Microsoft_Azure-Cloud-0078D4?logo=microsoftazure&logoColor=white)
 ![Terraform](https://img.shields.io/badge/Infrastructure_as_Code-Terraform-844FBA?logo=terraform&logoColor=white)
@@ -12,7 +16,7 @@
 
 ## Executive Summary
 
-This project presents a realistic migration of a mid-size organization's legacy on-premises environment to Microsoft Azure.
+This project presents a proposed migration of a fictional mid-size organization's legacy on-premises environment to Microsoft Azure.
 
 The goal is **not** to perform a simple lift-and-shift or to showcase application code. The goal is to demonstrate the architectural thinking required to move enterprise workloads to Azure safely and predictably:
 
@@ -61,7 +65,7 @@ The architecture is aligned with the **Microsoft Cloud Adoption Framework (CAF)*
 - [20. Scope and Limitations](#20-scope-and-limitations)
 - [21. What This Project Demonstrates](#21-what-this-project-demonstrates)
 - [22. References](#22-references)
-- [23. Author](#23-author)
+- [23. Intended Audience](#23-intended-audience)
 
 ---
 
@@ -202,7 +206,7 @@ Before migration, the source environment is discovered and assessed using **Azur
 
 | Workload | Strategy | Azure Target | Rationale |
 |---|---|---|---|
-| Order Management Web Application | Rehost initially, then light replatform | Azure App Service where compatibility allows; Azure VM as fallback | Reduce operational overhead without requiring a full rewrite |
+| Order Management Web Application | Replatform directly; rehost only as fallback | Azure App Service where compatibility allows; Azure VM as fallback | Avoid an unnecessary intermediate VM migration |
 | SQL Database | Replatform | Azure SQL Database | Eliminate OS/database infrastructure management and improve built-in resilience |
 | Invoice Batch Processing | Light refactor | Azure Functions / automation service | Replace server-bound scheduled execution with managed automation |
 | Identity | Retain + Hybridize | Active Directory + Microsoft Entra ID | Maintain legacy compatibility while enabling cloud identity controls |
@@ -232,7 +236,7 @@ flowchart TB
     ENTRA[Microsoft Entra ID]
 
     subgraph Azure["Microsoft Azure"]
-        subgraph Hub["Platform / Connectivity Subscription - Hub VNet"]
+        subgraph Hub["Platform services - logical grouping, not a VNet boundary"]
             VPN[VPN Gateway]
             AFW[Azure Firewall]
             DNS[Azure DNS Private Resolver]
@@ -240,7 +244,7 @@ flowchart TB
             MON[Central Log Analytics / Azure Monitor]
         end
 
-        subgraph Prod["Production Application Landing Zone - Spoke VNet"]
+        subgraph Prod["Production application landing zone - logical grouping"]
             APPGW[Application Gateway + WAF]
             APP[Azure App Service]
             FUNC[Azure Functions - Invoice Processing]
@@ -590,7 +594,7 @@ These are architecture targets for the case study and must be validated with bus
 | Order Management Application | Tier 1 | <= 2 hours | <= 15 minutes |
 | Order Management Database | Tier 1 | <= 2 hours | <= 15 minutes |
 | Invoice Batch Processing | Tier 2 | <= 8 hours | <= 24 hours |
-| Platform Configuration | Tier 2 | <= 4 hours | Source-controlled IaC |
+| Platform Configuration | Tier 2 | <= 4 hours | Zero loss of committed configuration; state recovery target pending |
 
 ## Resilience Strategy
 
@@ -773,7 +777,7 @@ Deploy the Azure foundation:
 
 ## Wave 3 — Pilot Workload
 
-The invoice batch process is used as the lower-risk pilot.
+The pilot uses synthetic invoice records in a separate test database. It validates the deployment pattern without modifying production SQL or sending invoices. The production scheduler remains on-premises until Wave 4. No second production invoice writer is enabled during the pilot.
 
 **Objectives**
 
@@ -801,7 +805,7 @@ The application and its database are treated as one dependency group.
 - assess schema and feature compatibility;
 - create Azure SQL target;
 - perform migration rehearsal;
-- configure continuous synchronization or the selected low-downtime migration method where supported;
+- rehearse the offline schema/data migration and measure the write outage against the proposed maintenance window;
 - validate data consistency before cutover.
 
 ### Application
@@ -835,7 +839,7 @@ Performed only after technical and business validation.
 
 # 13. Production Cutover and Rollback Strategy
 
-The objective is **minimal user-visible downtime**, not an unrealistic promise that every migration can achieve absolute zero downtime.
+The baseline is an offline migration with a measured maintenance window. The [database decision](architecture-decisions.md#adr-005--database-target-and-migration-method) explains this trade-off. A low-downtime alternative remains conditional on source compatibility, tooling, rehearsal, and business requirements.
 
 ## Pre-Cutover
 
@@ -854,8 +858,8 @@ The objective is **minimal user-visible downtime**, not an unrealistic promise t
 ```text
 1. Confirm source health
 2. Confirm target health
-3. Restrict application changes if required
-4. Synchronize final database changes
+3. Stop all source writers and schedulers; drain transactions and verify the write fence
+4. Perform the final offline schema/data migration with business writes disabled on both sides
 5. Validate source/target consistency
 6. Activate target application
 7. Redirect user traffic
@@ -890,10 +894,10 @@ Rollback is initiated if an agreed critical condition occurs, for example:
 
 ## Rollback Approach
 
-- return traffic to the source environment;
-- re-enable source application services;
-- validate source application health;
-- reconcile data written after cutover before accepting new writes on the source.
+- before target business writes: fence the target, validate the unchanged source and restore source routing/writers;
+- after target business writes: fence both sides, preserve target data and follow the reconciliation decision gate;
+- never reopen the old source simply because its services are available;
+- use the [cutover and rollback runbook](cutover-runbook.md) to distinguish the two recovery paths.
 
 > Database rollback after the target begins accepting writes requires an explicit data-reconciliation strategy. DNS reversal alone is not considered a complete rollback plan.
 
@@ -907,7 +911,7 @@ Infrastructure is treated as software.
 
 ## Terraform Scope
 
-Terraform is used to provision repeatable Azure infrastructure such as:
+Terraform is proposed to provision repeatable Azure infrastructure such as:
 
 - resource groups;
 - VNets and subnets;
@@ -922,7 +926,7 @@ Terraform is used to provision repeatable Azure infrastructure such as:
 
 ## State Management
 
-Terraform state is stored remotely in an Azure Storage Account with:
+The proposed Terraform backend is an Azure Storage Account with:
 
 - restricted network access;
 - RBAC-controlled access;
@@ -932,7 +936,7 @@ Terraform state is stored remotely in an Azure Storage Account with:
 
 ## CI/CD Security
 
-GitHub Actions authenticates to Azure using **workload identity federation / OIDC** instead of long-lived client secrets.
+The GitHub Actions workflow definition uses **workload identity federation / OIDC** instead of long-lived client secrets. The validation record distinguishes provisioned identity configuration from an executed workflow; a successful runtime workflow has not yet been demonstrated.
 
 Typical deployment flow:
 
@@ -1008,7 +1012,7 @@ For example, a managed database can have a higher visible service cost than a sm
 
 # 16. Architecture Decision Records
 
-Important decisions are documented as Architecture Decision Records (ADRs).
+The following table indexes proposed decisions. Expanded records for ADR-004, ADR-005, ADR-007 and ADR-010 are available in [architecture decisions](architecture-decisions.md). The remaining entries are decision summaries, not completed ADRs.
 
 | ADR | Decision | Rationale |
 |---|---|---|
@@ -1165,11 +1169,11 @@ From an architecture and engineering perspective, this project demonstrates the 
 - integrate on-premises Active Directory with Microsoft Entra ID;
 - use PaaS modernization where it creates operational value;
 - plan workload migration waves based on dependencies;
-- design low-downtime production cutovers;
+- plan controlled offline cutovers and evaluate low-downtime alternatives;
 - define rollback and recovery procedures;
 - apply governance and Policy as Code concepts;
-- implement repeatable infrastructure with Terraform;
-- secure CI/CD with federated identity;
+- specify repeatable infrastructure using Terraform;
+- design CI/CD authentication with federated identity;
 - design centralized observability;
 - incorporate FinOps and cost accountability;
 - document architecture decisions and trade-offs;
